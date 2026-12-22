@@ -354,8 +354,8 @@ select:focus {
 }
 
 /* ---- FX rate toast (top-right, persistent until dismissed or copied) ----
-   Pinned rather than inline so it never reflows the calculator, and it has NO auto-dismiss
-   timer on purpose (user: "permanent top right, unless we click x on it"). The message is
+   Pinned rather than inline so it never reflows the calculator, and it has no idle timer: it stays
+   until the × or a few seconds after a Copy (FxToast.tsx). The message is
    force-selectable because its whole job is to be copied out and pasted elsewhere. */
 .fx-toast {
   position: fixed;
