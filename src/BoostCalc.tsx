@@ -11,6 +11,7 @@ import {
   sxCostPerDollar,
   effectivePrice,
   voidTail,
+  VOID_RESOLUTION_PRICE,
   VOID_WATCH_PRICE_CENTS,
   type MarketType,
   type SxSizeResult,
@@ -37,14 +38,16 @@ interface CalcInputs {
   isFreeBet: boolean;
   xe: number;
   isLock: boolean;
+  /** what one Poly share pays on a void (0–1): 0.50 = old rule, the entry price = fair-price rule */
+  voidPrice: number;
 }
 
 /** The computed shares / cost / profit cells for one stake, with copy-to-clipboard on shares. */
 function ResultCells({ inputs, stake }: { inputs: CalcInputs; stake: number }) {
-  const { odds, noPrice, feeRate, isMaker, isFreeBet, xe, isLock } = inputs;
+  const { odds, noPrice, feeRate, isMaker, isFreeBet, xe, isLock, voidPrice } = inputs;
   const [copied, setCopied] = useState(false);
   const r = sizePosition({ odds, noPrice, feeRate, isMaker, isFreeBet, xe, stake });
-  const tail = voidTail(r, stake, xe);
+  const tail = voidTail(r, stake, xe, voidPrice);
 
   async function copyShares() {
     try {
@@ -75,7 +78,7 @@ function ResultCells({ inputs, stake }: { inputs: CalcInputs; stake: number }) {
       </td>
       {/* What a VOID does to this stake, signed like a P&L: NEGATIVE = it costs you
           (the usual case above 50¢), positive = it pays you. See calc.voidTail. */}
-      <td className={`col-void mono ${tail.tailEur > 0 ? 'neg' : 'pos'}`}>
+      <td className={`col-void mono ${tail.tailEur > 1e-9 ? 'neg' : 'pos'}`}>
         {fmtMoneyEur(-tail.tailEur)}
       </td>
     </>
@@ -128,6 +131,8 @@ export function BoostCalc({ xeStr, setXeStr }: { xeStr: string; setXeStr: (s: st
   const [market, setMarket] = useState<MarketType>('sports');
   const [isMaker, setIsMaker] = useState(false);
   const [isFreeBet, setIsFreeBet] = useState(false);
+  // Polymarket's new markets pay the last fair market price on a void; the old text pays 50-50 (2026-12-22)
+  const [voidFifty, setVoidFifty] = useState(false);
   const [customStr, setCustomStr] = useState('50');
   const [advOpen, setAdvOpen] = useState(false);
   // SX (2026-10-02): the PRICE IN PERCENT of the side backed on sx.bet (user 2026-10-02: "change everything to be
@@ -198,6 +203,7 @@ export function BoostCalc({ xeStr, setXeStr }: { xeStr: string; setXeStr: (s: st
       isFreeBet,
       xe: x,
       isLock: lock.isLock,
+      voidPrice: voidFifty ? VOID_RESOLUTION_PRICE : n / 100, // n is in cents
     };
 
     // Depth reminder: warn when any shown hedge cost exceeds $50.
@@ -214,10 +220,10 @@ export function BoostCalc({ xeStr, setXeStr }: { xeStr: string; setXeStr: (s: st
     // why they belong in the verdict rather than the per-stake table. Computed off a
     // €1 probe purely to reach `voidTail`; the EUR column in the table is per row.
     const probe = sizePosition({ odds: o, noPrice: n, feeRate, isMaker, isFreeBet, xe: x, stake: 1 });
-    const tail = voidTail(probe, 1, x);
+    const tail = voidTail(probe, 1, x, inputs.voidPrice);
 
     return { pEff, lock, breakeven, inputs, bigOrder, tail };
-  }, [inputsReady, odds, noPrice, feeRate, isMaker, isFreeBet, xe, custom]);
+  }, [inputsReady, odds, noPrice, feeRate, isMaker, isFreeBet, xe, custom, voidFifty]);
 
   const takerMaker = isMaker ? 'maker' : 'taker';
 
@@ -306,6 +312,14 @@ export function BoostCalc({ xeStr, setXeStr }: { xeStr: string; setXeStr: (s: st
             />
             <span>Free bet (SNR)</span>
           </label>
+          <label className="checkbox" title="New Polymarket markets pay the last fair market price when a game is called off — about what the share cost. Older texts, and some market types, still pay 50-50: check the market's rules.">
+            <input
+              type="checkbox"
+              checked={voidFifty}
+              onChange={(e) => setVoidFifty(e.target.checked)}
+            />
+            <span>Void pays 50-50 (old rule)</span>
+          </label>
         </div>
 
         <div className="advanced">
@@ -358,6 +372,7 @@ export function BoostCalc({ xeStr, setXeStr }: { xeStr: string; setXeStr: (s: st
               {/* VOID TAIL — a void resolves the market 50-50, so the hedge leg alone decides
                   it and the LOCK % above says nothing about the damage. Both figures here are
                   stake-independent, so one line covers every row of the table. */}
+              {voidFifty ? (
               <p
                 className={`void-tail ${
                   view.tail.tailEur > 0 && noPrice !== null && noPrice > VOID_WATCH_PRICE_CENTS
@@ -382,6 +397,15 @@ export function BoostCalc({ xeStr, setXeStr }: { xeStr: string; setXeStr: (s: st
                   </>
                 )}
               </p>
+              ) : (
+              /* FAIR PRICE: paid back at about the entry price, so the fee is the tail. The real price is Polymarket's
+                 call (trading before the news), so the line also says what a lower price costs. */
+              <p className="void-tail " title="Polymarket pays the last fair market price: what the share was worth just before the news. If the price moved since you bought, or the game stops midway, the result differs.">
+                Void ≈ <strong>−{fmtPct(Math.max(0, view.tail.tailPerStake), 2)}× stake</strong> if Poly pays your
+                price back (fair-price rule) · each 10¢ lower costs{' '}
+                <strong>{fmtPct(view.tail.per10cPerStake, 2)}× stake</strong>
+              </p>
+              )}
             </div>
             <table className="results">
               <thead>

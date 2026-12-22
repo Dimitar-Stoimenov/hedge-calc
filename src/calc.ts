@@ -205,6 +205,8 @@ export const VOID_RESOLUTION_PRICE = 0.5;
 export const VOID_WATCH_PRICE_CENTS = 60;
 
 export interface VoidTailResult {
+  /** What each 10¢ less a share on a void costs, as a multiple of stake (the fair-price rule's uncertainty). */
+  per10cPerStake: number;
   /**
    * EUR P&L if the market VOIDS. POSITIVE = a void COSTS you that much;
    * NEGATIVE = a void PAYS you (you bought the hedge below 50¢).
@@ -253,14 +255,18 @@ export interface VoidTailResult {
  * alone. A bookie that KEEPS the stake on a void would add `stake` on top; no bookie in
  * scope does that.
  */
-export function voidTail(size: SizeResult, stake: number, xe: number): VoidTailResult {
-  const tailEur = (size.shares * (size.pEff - VOID_RESOLUTION_PRICE)) / xe;
+export function voidTail(size: SizeResult, stake: number, xe: number, voidPrice: number = VOID_RESOLUTION_PRICE): VoidTailResult {
+  // voidPrice = what one share pays on a void: 0.50 under the old 50-50 rule; under Polymarket's fair-price rule
+  // (new markets since 2026-12-14) the caller passes the price the hedge was bought at — the best single guess of the
+  // "last fair market price". The real price is set by Polymarket from trading before the news, so it can differ.
+  const tailEur = (size.shares * (size.pEff - voidPrice)) / xe;
   const lock = size.lockProfit;
   const breakevenVoidProb =
     tailEur > 0 && lock > 0 ? lock / (lock + tailEur) : null;
   return {
     tailEur,
     tailPerStake: stake > 0 ? tailEur / stake : 0,
+    per10cPerStake: stake > 0 ? (size.shares * 0.1) / xe / stake : 0,
     breakevenVoidProb,
   };
 }

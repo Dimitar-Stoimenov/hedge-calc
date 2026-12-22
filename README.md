@@ -19,6 +19,8 @@ the stake; the maths converts with odds = 100 / %) adds a second panel under the
 cost per $1 = 1 / (1 + 0.99·(odds − 1))), the breakeven as the highest SX % that still locks, the fee-included ¢ per $1 payout, and no void tail (SX refunds on a void, like the
 bookie). Math in [src/calc.ts](src/calc.ts) (`sizeSx`, `breakevenSxOdds`), pinned in [src/calc.sx.test.ts](src/calc.sx.test.ts).
 
+**Void line (Poly).** By default it assumes Polymarket's fair-price rule (new markets since 2026-12-14): a called-off game pays about the price you bought at, so only the fee is lost, and the line shows what each 10¢ lower would cost. Tick "Void pays 50-50 (old rule)" for a market whose rules still say 50-50.
+
 **Bookie vs bookie** (2026-10-03): decimal vs decimal — one market backed at two bookies (two legs only, like the live scanner). Leg A's
 stake as typed (default €10) or a total stake; every other leg is sized to pay the same and rounded to a multiple of
 **€0.10**, floor or ceil, whichever keeps the higher worst-case profit — the same rule as the live scanner's

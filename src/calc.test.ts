@@ -569,3 +569,25 @@ describe('voidTail', () => {
     expect(voidTail(fb, 10, DEFAULT_XE).tailEur).toBeCloseTo(10 * (11 - 1) * (0.895 - 0.5), 6);
   });
 });
+
+describe('voidTail — Polymarket fair-price rule (2026-12-22)', () => {
+  // Since 2026-12-14 new Poly markets pay the LAST FAIR MARKET PRICE on a void, not 50-50. The best single guess for that
+  // price is the price the hedge was bought at, so the tail is the taker fee only — whatever the price.
+  const at = (noPrice: number, isMaker = false) /* noPrice in cents, as sizePosition takes it */ => sizePosition({ odds: 6.55, noPrice, feeRate: 0.05, isMaker, isFreeBet: false, xe: DEFAULT_XE, stake: 100 });
+
+  it('paid back at the entry price, a dear 83¢ hedge loses the fee only (50-50 would lose 33¢ a share and more)', () => {
+    const size = at(83);
+    const fair = voidTail(size, 100, DEFAULT_XE, 0.83);
+    expect(fair.tailEur).toBeCloseTo((size.shares * (size.pEff - 0.83)) / DEFAULT_XE, 9);
+    expect(fair.tailPerStake).toBeLessThan(0.05);
+    expect(voidTail(size, 100, DEFAULT_XE).tailPerStake).toBeGreaterThan(2); // the old rule, still the default argument
+  });
+
+  it('a maker hedge has no fee, so the fair-price tail is zero', () => {
+    expect(voidTail(at(83, true), 100, DEFAULT_XE, 0.83).tailEur).toBeCloseTo(0, 9);
+  });
+
+  it('per10cPerStake = what each 10¢ of price drop before the void costs, as a multiple of stake (= odds × 0.10)', () => {
+    expect(voidTail(at(83), 100, DEFAULT_XE, 0.83).per10cPerStake).toBeCloseTo(0.655, 6);
+  });
+});
