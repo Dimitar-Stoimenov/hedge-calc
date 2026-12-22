@@ -34,7 +34,7 @@ export default function App() {
 
   return (
     <div className="app">
-      {/* Fetches EUR→USD once on load and applies it; pinned top-right until dismissed. */}
+      {/* Fetches EUR→USD once on load and applies it; pinned top-right until × or a few seconds after Copy. */}
       <FxToast onRate={(r) => setXeStr(String(r))} />
       <header className="app-head">
         <h1>{TITLE[tab]}</h1>

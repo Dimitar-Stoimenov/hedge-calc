@@ -14,7 +14,7 @@ import App from './App';
  *  1. A FAILED lookup must NOT push a rate into the calculator. Every euro figure on the page is
  *     multiplied by the rate, so a fallback that silently looked like a live rate would produce
  *     confidently wrong money numbers.
- *  2. The toast must PERSIST until dismissed (user: "permanent top right, unless we click x on
+ *  2. The toast must PERSIST until dismissed or copied (user: "permanent top right, unless we click x on
  *     it") and its message must be copiable, because its job is to be pasted elsewhere.
  *
  * This file runs under jsdom (see the docblock above); the rest of the suite stays on the node
@@ -124,7 +124,7 @@ describe('FxToast — persistence and dismissal', () => {
     expect(f).toHaveBeenCalledTimes(1);
   });
 
-  it('PERSISTS — five minutes of timers do not dismiss it', async () => {
+  it('PERSISTS until copied or closed — five minutes of timers do not dismiss it', async () => {
     vi.stubGlobal('fetch', okRate());
     vi.useFakeTimers({ shouldAdvanceTime: true });
     render(<FxToast onRate={() => {}} />);
@@ -206,15 +206,48 @@ describe('FxToast — copy', () => {
     expect(writeText.mock.calls[0][0]).toBe(String(RATE));
   });
 
-  it('confirms with "Copied" and then returns to "Copy"', async () => {
+  it('confirms with "Copied", stays for a moment, then the toast goes away by itself', async () => {
+    // user 2026-12-22: "when i press copy, i want it to say copied ... and then the toaster to
+    // dissapear in a few seconds". Copy is the toast's whole job, so a done copy ends it.
     vi.stubGlobal('fetch', okRate());
     setClipboard({ writeText: vi.fn(async () => {}) });
-    render(<FxToast onRate={() => {}} />);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { container } = render(<FxToast onRate={() => {}} />);
     await screen.findByText('EUR→USD');
     fireEvent.click(screen.getByRole('button', { name: /^copy$/i }));
     expect(await screen.findByRole('button', { name: /copied/i })).toBeTruthy();
-    // the component resets after 1500ms — real timers, so just wait it out
-    await waitFor(() => expect(screen.getByRole('button', { name: /^copy$/i })).toBeTruthy(), { timeout: 4000 });
+    // still there, still saying Copied, just before the end
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    expect(screen.getByRole('button', { name: /copied/i })).toBeTruthy();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(container.querySelector('.fx-toast')).toBeNull();
+  });
+
+  it('a FAILED copy does not close the toast (the number must stay selectable)', async () => {
+    vi.stubGlobal('fetch', okRate());
+    setClipboard(undefined);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (document as any).execCommand = vi.fn(() => { throw new Error('blocked'); });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(<FxToast onRate={() => {}} />);
+    await screen.findByText('EUR→USD');
+    fireEvent.click(screen.getByRole('button', { name: /^copy$/i }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+    expect(screen.getByText(String(RATE))).toBeTruthy();
+  });
+
+  it('unmounting while the close timer runs does not warn or throw', async () => {
+    vi.stubGlobal('fetch', okRate());
+    setClipboard({ writeText: vi.fn(async () => {}) });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const spy = vi.spyOn(console, 'error');
+    const { unmount } = render(<FxToast onRate={() => {}} />);
+    await screen.findByText('EUR→USD');
+    fireEvent.click(screen.getByRole('button', { name: /^copy$/i }));
+    await screen.findByRole('button', { name: /copied/i });
+    unmount();
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+    expect(spy).not.toHaveBeenCalled();
   });
 
   it('falls back to execCommand when the clipboard API is unavailable (plain http)', async () => {

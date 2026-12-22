@@ -353,7 +353,7 @@ select:focus {
   color: var(--text);
 }
 
-/* ---- FX rate toast (top-right, persistent until dismissed) ----
+/* ---- FX rate toast (top-right, persistent until dismissed or copied) ----
    Pinned rather than inline so it never reflows the calculator, and it has NO auto-dismiss
    timer on purpose (user: "permanent top right, unless we click x on it"). The message is
    force-selectable because its whole job is to be copied out and pasted elsewhere. */

@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { DEFAULT_XE } from './calc';
 import { fetchEurUsd, fxRateText, tidyAsOf, type FxResult } from './fx';
 
 /**
  * FX rate toast — fetches EUR→USD once on mount, applies it, and shows just the number.
  *
- * BEHAVIOUR (user 2026-08-19): fetched ONCE per page load, never polled; pinned top-right with
- * NO auto-dismiss timer, so only the × closes it; the rate is selectable text and Copy puts
+ * BEHAVIOUR (user 2026-08-19): fetched ONCE per page load, never polled; pinned top-right and it
+ * stays until the × or a Copy. After a successful Copy the button says "Copied" and the toast
+ * closes by itself COPIED_CLOSE_MS later (user 2026-12-22: "say copied ... and then dissapear in
+ * a few seconds"); a failed copy never closes it. The rate is selectable text and Copy puts
  * **only the number** on the clipboard ("only XE and on copy i want the number copied only") —
  * the earlier version copied a whole explanatory sentence, which is useless for pasting a value
  * into another tool.
@@ -14,11 +16,18 @@ import { fetchEurUsd, fxRateText, tidyAsOf, type FxResult } from './fx';
  * On a failed lookup the calculator keeps DEFAULT_XE, the toast says `default`, and Copy yields
  * that same default — so the number on screen is always the one the maths is using.
  */
+/** How long "Copied" stays on screen before the toast closes by itself. */
+export const COPIED_CLOSE_MS = 2500;
+
 export function FxToast({ onRate }: { onRate: (rate: number) => void }) {
   const [done, setDone] = useState(false);
   const [result, setResult] = useState<FxResult | null>(null);
   const [closed, setClosed] = useState(false);
   const [copied, setCopied] = useState(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // The close timer must not fire on an unmounted toast.
+  useEffect(() => () => { if (closeTimer.current) clearTimeout(closeTimer.current); }, []);
 
   useEffect(() => {
     let live = true;
@@ -42,7 +51,12 @@ export function FxToast({ onRate }: { onRate: (rate: number) => void }) {
   const copy = () => {
     // navigator.clipboard needs a secure context; the textarea fallback keeps copy working on
     // plain http and in older browsers rather than failing silently.
-    const ok = () => { setCopied(true); setTimeout(() => setCopied(false), 1500); };
+    // A done copy ends the toast: show "Copied", then close. A second click restarts the wait.
+    const ok = () => {
+      setCopied(true);
+      if (closeTimer.current) clearTimeout(closeTimer.current);
+      closeTimer.current = setTimeout(() => setClosed(true), COPIED_CLOSE_MS);
+    };
     if (navigator.clipboard?.writeText) {
       void navigator.clipboard.writeText(rate).then(ok).catch(() => fallbackCopy(rate, ok));
     } else {
