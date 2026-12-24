@@ -131,8 +131,9 @@ export function BoostCalc({ xeStr, setXeStr }: { xeStr: string; setXeStr: (s: st
   const [market, setMarket] = useState<MarketType>('sports');
   const [isMaker, setIsMaker] = useState(false);
   const [isFreeBet, setIsFreeBet] = useState(false);
-  // Polymarket's new markets pay the last fair market price on a void; the old text pays 50-50 (2026-12-22)
-  const [voidFifty, setVoidFifty] = useState(false);
+  // Polymarket's new markets pay the last fair market price on a void; the old text pays 50-50 (2026-12-22).
+  // ON by default since 2026-12-25 (user): the 50-50 maths is the cautious figure
+  const [voidFifty, setVoidFifty] = useState(true);
   const [customStr, setCustomStr] = useState('50');
   const [advOpen, setAdvOpen] = useState(false);
   // SX (2026-10-02): the PRICE IN PERCENT of the side backed on sx.bet (user 2026-10-02: "change everything to be
@@ -304,6 +305,14 @@ export function BoostCalc({ xeStr, setXeStr }: { xeStr: string; setXeStr: (s: st
             </button>
           </div>
 
+          <label className="checkbox" title="On: a called-off game pays 50¢ a share (the old Polymarket rule; some market types still use it). Off: the new fair-price rule — a void pays about what the share cost. Check the market's rules.">
+            <input
+              type="checkbox"
+              checked={voidFifty}
+              onChange={(e) => setVoidFifty(e.target.checked)}
+            />
+            <span>Void 50-50</span>
+          </label>
           <label className="checkbox">
             <input
               type="checkbox"
@@ -311,14 +320,6 @@ export function BoostCalc({ xeStr, setXeStr }: { xeStr: string; setXeStr: (s: st
               onChange={(e) => setIsFreeBet(e.target.checked)}
             />
             <span>Free bet (SNR)</span>
-          </label>
-          <label className="checkbox" title="New Polymarket markets pay the last fair market price when a game is called off — about what the share cost. Older texts, and some market types, still pay 50-50: check the market's rules.">
-            <input
-              type="checkbox"
-              checked={voidFifty}
-              onChange={(e) => setVoidFifty(e.target.checked)}
-            />
-            <span>Void pays 50-50 (old rule)</span>
           </label>
         </div>
 

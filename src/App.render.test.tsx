@@ -95,23 +95,22 @@ describe('App (default Example-A inputs)', () => {
   });
 });
 
-// ── VOID TAIL (2026-08-17; fair price by default since 2026-12-22) ─────────────────
-// Polymarket's new markets pay the LAST FAIR MARKET PRICE on a void, so the default line assumes the hedge is paid back
-// at the price it was bought at: the fee is the whole tail, and the line says what a price drop before the void costs.
-// The old 50-50 rule is one checkbox away (BoostCalc.void.test.tsx). Both figures are stake-independent.
+// ── VOID TAIL (2026-08-17; "Void 50-50" checkbox ON by default since 2026-12-25) ─────────────────
+// user 2026-12-25: "make it say void 50-50 and put it next to freebet (on it left i guess?) turn it on by default."
+// ON = the 50-50 rule: the tail as a multiple of stake + the breakeven void chance. OFF = Polymarket's fair-price rule
+// (BoostCalc.void.test.tsx). Both figures are stake-independent.
 describe('void tail (default Example-A inputs: 2.55 @ 50¢, sports taker)', () => {
   const h = html();
 
-  it('default = fair price: the fee as a multiple of stake, and the cost of each 10¢ of price drop', () => {
-    // pEff = 0.5125, paid back at 0.50 → 2.55 × 0.0125 = 0.03× stake; 10¢ lower = 2.55 × 0.10 = 0.26× stake (0.255)
-    expect(h).toMatch(/Void ≈ <strong>−0\.03× stake<\/strong>/);
-    expect(h).toMatch(/each 10¢ lower costs <strong>0\.2[56]× stake<\/strong>/);
-    expect(h).not.toMatch(/−EV if void chance/);
+  it('default = 50-50: the tail as a multiple of stake and the breakeven void chance', () => {
+    // pEff = 0.50 + 5%·0.50·0.50 = 0.5125 → multiple = 2.55 × 0.0125 = 0.031875 → "0.03× stake"
+    expect(h).toMatch(/Void tail <strong>0\.03× stake<\/strong>/);
+    expect(h).toMatch(/−EV if void chance &gt; <strong>8\d\.\d%<\/strong>/);
+    expect(h).not.toMatch(/void-warn/); // amber only above 60¢
   });
 
-  it('offers the old 50-50 rule as a checkbox, off by default', () => {
-    expect(h).toMatch(/<span>Void pays 50-50 \(old rule\)<\/span>/);
-    expect(h).not.toMatch(/void-warn/);
+  it('the "Void 50-50" checkbox is checked by default and sits just before "Free bet (SNR)"', () => {
+    expect(h).toMatch(/<input type="checkbox" checked=""\/?><span>Void 50-50<\/span><\/label><label class="checkbox"><input type="checkbox"\/?><span>Free bet \(SNR\)<\/span>/);
   });
 
   it('adds a Void tail column to the results table', () => {

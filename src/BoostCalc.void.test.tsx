@@ -19,17 +19,18 @@ const setup = () => {
 };
 
 describe('void rule switch', () => {
-  it('fair price (default): a dear 83¢ hedge shows the fee only, no amber warning', () => {
+  it('fair price (checkbox off): a dear 83¢ hedge shows the fee only, no amber warning', () => {
     const { container } = setup();
+    fireEvent.click(screen.getByLabelText(/Void 50-50/));
     const line = container.querySelector('.void-tail')!;
     expect(line.textContent).toMatch(/Void ≈ −0\.05× stake/);
     expect(line.textContent).toMatch(/each 10¢ lower costs 0\.6[56]× stake/);
     expect(line.className).not.toMatch(/void-warn/);
   });
 
-  it('50-50 (old rule): the same hedge shows the big tail and the amber warning', () => {
+  it('50-50 (default, checkbox on): the same hedge shows the big tail and the amber warning', () => {
     const { container } = setup();
-    fireEvent.click(screen.getByLabelText(/Void pays 50-50/));
+    expect((screen.getByLabelText(/Void 50-50/) as HTMLInputElement).checked).toBe(true);
     const line = container.querySelector('.void-tail')!;
     expect(line.textContent).toMatch(/Void tail 2\.\d\d× stake/);
     expect(line.textContent).toMatch(/−EV if void chance/);
@@ -40,7 +41,7 @@ describe('void rule switch', () => {
     const { container } = setup();
     const cell = () => container.querySelector('.col-void')!.textContent!;
     const fair = cell();
-    fireEvent.click(screen.getByLabelText(/Void pays 50-50/));
+    fireEvent.click(screen.getByLabelText(/Void 50-50/));
     expect(cell()).not.toBe(fair);
   });
 });
